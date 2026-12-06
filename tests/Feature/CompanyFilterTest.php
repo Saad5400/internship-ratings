@@ -352,3 +352,33 @@ test('clicking a suggestion chip does not count as a search for it', function ()
 
     expect(PopularSearch::count())->toBe(0);
 });
+
+/*
+ * Nothing on the page writes `filters` from the browser, but it is a public
+ * property, so a hand-made /livewire/update payload can put any JSON in it.
+ * Production saw `count(): ... int given` from exactly that, thrown while
+ * rendering the active-filter count.
+ */
+dataset('malformed filter payloads', [
+    'a list of ints' => ['filters', [1, 2]],
+    'an int facet' => ['filters', ['city' => 5]],
+    'a string facet' => ['filters', ['city' => 'جدة']],
+    'an unknown facet' => ['filters', ['nope' => ['x']]],
+    'a nested int write' => ['filters.city', 5],
+    'a nested list with junk' => ['filters.city', ['جدة', 7, '']],
+]);
+
+test('a forged filters update is re-sanitized instead of crashing the render', function (string $path, mixed $value) {
+    ratedCompany('شركة جدة', ['city' => 'جدة']);
+    ratedCompany('شركة الرياض', ['city' => 'الرياض']);
+
+    $component = Livewire::test('pages::companies.index')
+        ->set($path, $value)
+        ->assertOk()
+        ->assertSee('شركة جدة');
+
+    $filters = $component->get('filters');
+
+    expect($filters)->toBe(CompanyFacets::sanitize($filters));
+    expect($component->get('activeFilterCount'))->toBe(array_sum(array_map('count', $filters)));
+})->with('malformed filter payloads');
