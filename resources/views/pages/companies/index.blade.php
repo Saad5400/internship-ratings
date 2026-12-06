@@ -164,6 +164,20 @@ new #[Layout('layouts.public')] #[Title('الجهات')] class extends Component
         $this->filters = CompanyFacets::sanitize($this->filters);
     }
 
+    /**
+     * Nothing on the page writes `filters` from the browser — every change
+     * goes through toggleFilter / clearFacet / clearFilters on the server. But
+     * it is a public property, so a hand-made /livewire/update payload can set
+     * it (or any path under it, e.g. `filters.city`) to arbitrary JSON such as
+     * `[1, 2]`. mount() only guards the query string, so re-sanitize after any
+     * client write too: the documented shape has to hold for the component's
+     * whole life, not just its first render. Fires for nested paths as well.
+     */
+    public function updatedFilters(): void
+    {
+        $this->filters = CompanyFacets::sanitize($this->filters);
+    }
+
     public function rendering($view): void
     {
         $this->trackSearch();
